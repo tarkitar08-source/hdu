@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kasir Hijab Pintar</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .hidden { display: none; }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+
+    <header class="bg-pink-600 text-white p-4 shadow-md sticky top-0 z-10">
+        <h1 class="text-xl font-bold text-center">Kasir Toko Hijab</h1>
+    </header>
+
+    <main class="p-4 max-w-md mx-auto">
+        <div id="view-home" class="space-y-4">
+            <button onclick="showOrderView()" class="w-full bg-pink-500 text-white py-4 rounded-xl shadow-lg font-bold">
+                + Pesanan Baru
+            </button>
+            <button onclick="showReportView()" class="w-full bg-white text-pink-600 border border-pink-500 py-4 rounded-xl font-bold">
+                Lihat Penjualan Hari Ini
+            </button>
+        </div>
+
+        <div id="view-order" class="hidden space-y-4">
+            <button onclick="showHome()" class="text-pink-600 font-semibold">← Kembali</button>
+            <h2 class="text-lg font-bold">Pilih Produk</h2>
+            <div id="product-list" class="grid grid-cols-1 gap-3">
+                </div>
+            
+            <div id="cart-section" class="mt-6 border-t pt-4 hidden">
+                <h3 class="font-bold mb-2">Keranjang Saat Ini:</h3>
+                <div id="cart-items" class="text-sm space-y-2 mb-4"></div>
+                <button onclick="checkout()" class="w-full bg-green-500 text-white py-3 rounded-lg font-bold">Selesaikan Transaksi</button>
+            </div>
+        </div>
+
+        <div id="view-report" class="hidden space-y-4">
+            <button onclick="showHome()" class="text-pink-600 font-semibold">← Kembali</button>
+            <h2 class="text-lg font-bold">Penjualan Hari Ini</h2>
+            <div id="report-list" class="bg-white p-4 rounded-lg shadow space-y-2">
+                </div>
+            <div class="text-right font-bold text-lg text-pink-700" id="total-revenue">
+                Total: Rp 0
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // DATA PRODUK (Simulasi Database)
+        // Stok dibedakan berdasarkan warna meski merk sama
+        let inventory = [
+            { id: 1, merk: "Pashmina Ceruty", harga: 45000, stok: { "Hitam": 5, "Mocca": 2, "Navy": 0 } },
+            { id: 2, merk: "Bella Square", harga: 25000, stok: { "Maroon": 10, "Cream": 4, "Grey": 8 } },
+            { id: 3, merk: "Ciput tali", harga: 22000, stok: { "Hitam": 3, "Coklat-susu": 3, "Cream": 3, "Dusty Pink": 1 } }
+        ];
+
+        let cart = [];
+        let dailySales = [];
+
+        function showHome() {
+            hideAll();
+            document.getElementById('view-home').classList.remove('hidden');
+        }
+
+        function showOrderView() {
+            hideAll();
+            document.getElementById('view-order').classList.remove('hidden');
+            renderProducts();
+        }
+
+        function showReportView() {
+            hideAll();
+            document.getElementById('view-report').classList.remove('hidden');
+            renderReport();
+        }
+
+        function hideAll() {
+            ['view-home', 'view-order', 'view-report'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+        }
+
+        function renderProducts() {
+            const container = document.getElementById('product-list');
+            container.innerHTML = '';
+            inventory.forEach(p => {
+                const card = document.createElement('div');
+                card.className = "bg-white p-4 rounded-lg shadow flex justify-between items-center";
+                card.innerHTML = `
+                    <div>
+                        <p class="font-bold text-gray-800">${p.merk}</p>
+                        <p class="text-sm text-pink-600">Rp ${p.harga.toLocaleString()}</p>
+                    </div>
+                    <button onclick="selectColor(${p.id})" class="bg-pink-100 text-pink-600 px-4 py-2 rounded-md text-sm font-bold">Pilih</button>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function selectColor(productId) {
+            const product = inventory.find(p => p.id === productId);
+            let colorOptions = Object.keys(product.stok).map(color => 
+                `${color} (Stok: ${product.stok[color]})`
+            ).join('\n- ');
+
+            const selectedColor = prompt(`Pilih warna untuk ${product.merk}:\n- ${colorOptions}`);
+            
+            if (selectedColor && product.stok[selectedColor] !== undefined) {
+                if (product.stok[selectedColor] > 0) {
+                    const qty = parseInt(prompt(`Jumlah yang ingin dibeli? (Maks: ${product.stok[selectedColor]})`));
+                    
+                    if (qty <= product.stok[selectedColor] && qty > 0) {
+                        // Tambah ke keranjang
+                        cart.push({
+                            id: product.id,
+                            merk: product.merk,
+                            warna: selectedColor,
+                            harga: product.harga,
+                            jumlah: qty,
+                            total: product.harga * qty
+                        });
+                        // Kurangi stok sementara
+                        product.stok[selectedColor] -= qty;
+                        updateCartUI();
+                    } else {
+                        alert("Jumlah tidak valid atau melebihi stok!");
+                    }
+                } else {
+                    alert("Maaf, stok warna ini sedang kosong!");
+                }
+            } else if (selectedColor) {
+                alert("Warna tidak tersedia.");
+            }
+        }
+
+        function updateCartUI() {
+            const section = document.getElementById('cart-section');
+            const itemsDiv = document.getElementById('cart-items');
+            if (cart.length > 0) {
+                section.classList.remove('hidden');
+                itemsDiv.innerHTML = cart.map((item, index) => `
+                    <div class="flex justify-between bg-gray-50 p-2 rounded">
+                        <span>${item.merk} (${item.warna}) x${item.jumlah}</span>
+                        <div class="space-x-2">
+                            <span class="font-bold">Rp ${item.total.toLocaleString()}</span>
+                            <button onclick="removeFromCart(${index})" class="text-red-500">Batal</button>
+                        </div>
+                    </div>
+                `).join('');
+            } else {
+                section.classList.add('hidden');
+            }
+        }
+
+        function removeFromCart(index) {
+            const item = cart[index];
+            const product = inventory.find(p => p.id === item.id);
+            // Kembalikan stok
+            product.stok[item.warna] += item.jumlah;
+            cart.splice(index, 1);
+            updateCartUI();
+        }
+
+        function checkout() {
+            cart.forEach(item => {
+                dailySales.push({...item, time: new Date().toLocaleTimeString()});
+            });
+            alert("Transaksi Berhasil!");
+            cart = [];
+            updateCartUI();
+            showHome();
+        }
+
+        function renderReport() {
+            const list = document.getElementById('report-list');
+            const totalDisplay = document.getElementById('total-revenue');
+            list.innerHTML = dailySales.length === 0 ? '<p class="text-center text-gray-400">Belum ada penjualan.</p>' : '';
+            
+            let grandTotal = 0;
+            dailySales.forEach(sale => {
+                const div = document.createElement('div');
+                div.className = "border-b pb-2 flex justify-between text-sm";
+                div.innerHTML = `
+                    <span>[${sale.time}] ${sale.merk} - ${sale.warna} (x${sale.jumlah})</span>
+                    <span class="font-semibold">Rp ${sale.total.toLocaleString()}</span>
+                `;
+                list.appendChild(div);
+                grandTotal += sale.total;
+            });
+            totalDisplay.innerText = `Total: Rp ${grandTotal.toLocaleString()}`;
+        }
+    </script>
+</body>
+</html>
